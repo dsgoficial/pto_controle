@@ -117,11 +117,11 @@
   },
   "ptocontrole:prepararsca": {
     "constraints": [
-      "Peca o id do LOTE ao Controle do Acervo antes de rodar: a missao E um lote de um projeto la, e o manifesto nao se monta sem ele.",
+      "O LOTE e a substituicao nao se informam aqui desde a 0.3 (2026-12-23): quem importa escolhe os dois na tela do SAP.",
       "Rode DEPOIS do P03. Antes dele as fotos ainda estao no tamanho original, e o pacote fica tres vezes maior.",
       "Gera, por ponto, DOIS arquivos (desde 2026-07-29): <cod>_pacote.zip com a pasta inteira menos a monografia, e <cod>.pdf com a monografia. Sao os dois unicos downloads que a tela do acervo oferece.",
       "O caminho DENTRO do zip e o relativo a pasta do ponto, entao a estrutura de subpastas atravessa. Dois arquivos de mesmo nome em subpastas diferentes nao colidem mais, e nada precisa ser renomeado.",
-      "A importacao no acervo tem duas fases: prepare-upload/missao com o manifesto.json, a copia dos arquivos para os caminhos que a resposta indicar, e confirm-upload. O servidor recalcula o SHA-256 no volume.",
+      "A importacao e pela tela do SAP: Acervo, Ponto de controle, 'Importar missao', com a pasta que este passo gerou. Pede gerente do Acervo, e so entra ponto APROVADO com data de rastreio.",
       "O passo PARA se algum cod_ponto nao servir ao acervo (UF-HV-N ou UF-BASE-N, maiusculas, sem zero a esquerda) ou se a pasta 8_Monografia tiver mais de um PDF.",
       "Ponto sem monografia entra so com o pacote, e aparece na lista de avisos.",
       "E um dos dois passos de ENTREGA. O outro e o prepararbpc. A ordem entre os dois e livre."
@@ -129,7 +129,6 @@
     "example": {
       "FOLDERIN": "D:\\missoes\\missao_2026-07-03",
       "MISSAO": "D:\\missoes\\missao_2026-07-03.gpkg",
-      "LOTE": 42,
       "FOLDEROUT": "D:\\missoes\\pacote_sca"
     }
   },

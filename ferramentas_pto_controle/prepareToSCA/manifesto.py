@@ -1,16 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Monta o manifesto da missão: o corpo que o Controle do Acervo (SCA) espera.
+"""Monta o manifesto da missão: o que o SAP (módulo Acervo) espera.
 
-O SCA importa em DUAS FASES, como faz com o resto do acervo:
+Quem importa é a tela do SAP, em Acervo, Ponto de controle, "Importar missão". Por
+trás dela são três passos:
 
-1. `POST /api/ponto_controle/prepare-upload/missao` recebe este manifesto,
-   confere tudo e devolve, por arquivo, PARA ONDE copiá-lo;
-2. quem importa transfere os arquivos ao volume;
+1. `POST /api/ponto_controle/prepare-upload/missao` recebe este manifesto, com o
+   lote escolhido na tela, e confere tudo;
+2. o navegador envia os arquivos, um a um;
 3. `POST /api/ponto_controle/confirm-upload` faz o servidor RELER cada arquivo,
    recalcular o SHA-256 e só então gravar.
 
 **Cada ponto vai em DOIS arquivos, e não um por arquivo** (decisão do chefe em
-2026-07-29, refletida no SCA a partir da versão 1.7.0):
+2026-07-29, refletida no SAP a partir da versão 1.7.0):
 
 - o **pacote**, um zip com tudo o que só se lê junto (rastreio, RINEX, fotos,
   croqui, processamento, imagens da monografia);
@@ -32,7 +33,7 @@ import hashlib
 import re
 import zipfile
 
-# Códigos de ponto_controle.tipo_arquivo, no er/ponto_controle.sql do SCA.
+# Códigos de ponto_controle.tipo_arquivo, no er/ponto_controle.sql do SAP.
 # Mudou lá, muda aqui: o servidor RECUSA tipo que não existe, o que é melhor do
 # que gravar com o tipo errado.
 PACOTE = 1
@@ -42,7 +43,7 @@ MONOGRAFIA = 2
 # próprio; todo o resto entra no zip como está.
 PASTA_MONOGRAFIA = "8_Monografia"
 
-# O SCA valida o código com este padrão. Conferir AQUI, na geração, é o que
+# O SAP valida o código com este padrão. Conferir AQUI, na geração, é o que
 # evita descobrir um `SC-Base-07` no fim de uma transferência de 300 MB.
 RE_COD_PONTO_SCA = re.compile(r"^[A-Z]{2}-(HV|BASE)-[1-9][0-9]{0,3}$")
 
@@ -117,11 +118,11 @@ def sha256_de(caminho, bloco=1024 * 1024):
 
 
 def entrada_de_arquivo(caminho, tipo):
-    """Um item de `arquivos` no manifesto, como o schema do SCA o espera."""
+    """Um item de `arquivos` no manifesto, como o schema do SAP o espera."""
     checksum, tamanho_mb = sha256_de(caminho)
     return {
         "tipo_arquivo_id": tipo,
-        # O SCA remonta o caminho como <nome_arquivo>.<extensao>, então os dois
+        # O SAP remonta o caminho como <nome_arquivo>.<extensao>, então os dois
         # saem separados. `SC-HV-69_pacote.zip` vira nome 'SC-HV-69_pacote' e
         # extensão 'zip'.
         "nome_arquivo": caminho.stem,
@@ -132,12 +133,12 @@ def entrada_de_arquivo(caminho, tipo):
 
 
 def cod_ponto_invalido(cod_ponto):
-    """Mensagem de recusa, ou None se o código serve ao SCA."""
+    """Mensagem de recusa, ou None se o código serve ao SAP."""
     if not cod_ponto:
         return "ponto sem cod_ponto no GeoPackage"
     if not RE_COD_PONTO_SCA.match(cod_ponto):
         return (
-            f"{cod_ponto}: o Controle do Acervo aceita UF-HV-N ou UF-BASE-N, "
+            f"{cod_ponto}: o SAP aceita UF-HV-N ou UF-BASE-N, "
             "com a UF e BASE em maiúsculas e sem zero à esquerda"
         )
     return None

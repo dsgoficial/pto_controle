@@ -215,7 +215,7 @@ de escrever, o risco e baixo, mas nao e nulo.
 | `distribuircroqui` | P09 | 09 - Gerar e distribuir croqui digital na estrutura de pasta | 3. Documentar o ponto |
 | `distribuirmonografia` | P10 | 10 - Gerar e distribuir monografias nas pastas | 3. Documentar o ponto |
 | `prepararbpc` | P11 | 11 - Preparar insumos para carregamento no BPC | 4. Entregar |
-| `prepararsca` | P12 | 12 - Preparar a missao para o Controle do Acervo | 4. Entregar |
+| `prepararsca` | P12 | 12 - Preparar a missao para o SAP | 4. Entregar |
 | `corrigirdatatrimble` | (sem numero) | Corrigir ToW para TRIMBLE | Auxiliares |
 
 A numeracao mudou em 2026-07-30, e os IDS NAO: quem invoca pelo CLI nao muda nada.

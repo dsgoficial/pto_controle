@@ -362,7 +362,7 @@ class LoadToBPC(QgsProcessingAlgorithm):
             - No ramo PPP, só entram os pontos com ÓRBITA FINAL. Ponto com órbita rápida fica de fora em silêncio, mesmo estando no CSV.
             - Ponto cujo código tenha BASE no meio (por exemplo RS-BASE-5) é descartado.
             - Desde a troca do PostgreSQL pelo GeoPackage, a exportação é feita pelo próprio plugin. Não exige mais o ogr2ogr no PATH.
-            - Quer o pacote COMPLETO da missão, sem esses filtros? É o P12, que prepara para o Controle do Acervo.
+            - Quer o pacote COMPLETO da missão, sem esses filtros? É o P12, que prepara para o SAP.
             ''')
 
     def shortDescription(self):

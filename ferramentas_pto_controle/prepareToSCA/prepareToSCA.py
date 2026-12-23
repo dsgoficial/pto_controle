@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
-"""P17: prepara a missão inteira para importação no Controle do Acervo (SCA).
+"""P12: prepara a missão inteira para importação no SAP, módulo Acervo.
 
-Irmão do P10, e o contrário dele em quase tudo. O P10 monta o pacote MENOR, que
+Irmão do P11, e o contrário dele em quase tudo. O P11 monta o pacote MENOR, que
 vai ao BPC da DSG: quatro arquivos por ponto, renomeados, só de ponto com órbita
 final, sem ponto base. Aqui vai o pacote COMPLETO, que é o que o acervo guarda.
 
-O que este passo entrega é um pacote pronto para as DUAS FASES do SCA:
+O que este passo entrega é a pasta que a tela do SAP lê, em Acervo, Ponto de
+controle, "Importar missão":
 
-    manifesto.json          o corpo de POST /api/ponto_controle/prepare-upload/missao
+    manifesto.json          os pontos e os arquivos de cada um
     <missao>.gpkg           a missão como ela foi validada em campo
     SC-HV-69/
         SC-HV-69_pacote.zip a pasta do ponto inteira, menos a monografia
@@ -19,7 +20,12 @@ tipo, o nome, o tamanho e o SHA-256. O servidor recalcula esse SHA-256 quando os
 arquivos chegam ao volume: o daqui não é prova, é o que permite detectar a
 transferência que corrompeu.
 
-DOIS ARQUIVOS POR PONTO, e não um por arquivo (chefe, 2026-07-29; SCA a partir da
+O LOTE E A SUBSTITUIÇÃO NÃO SE PERGUNTAM AQUI (chefe, 2026-12-23). Quem escolhe
+os dois é quem importa, na tela do SAP, onde o lote aparece pelo nome. Até a 0.2
+este passo pedia o id do lote, um número que só o SAP conhece. A tela aceita o
+manifesto antigo, com `lote_id`, e já deixa o lote dele escolhido.
+
+DOIS ARQUIVOS POR PONTO, e não um por arquivo (chefe, 2026-07-29; SAP a partir da
 versão 1.7.0). O acervo oferece exatamente dois downloads, e o domínio de tipos
 caiu de nove para dois. O zip guarda o caminho relativo, então a estrutura de
 subpastas atravessa inteira, e nenhum arquivo precisa ser renomeado para caber
@@ -32,10 +38,8 @@ from pathlib import Path
 
 from qgis.core import (QgsProcessingAlgorithm,
                        QgsProcessingException,
-                       QgsProcessingParameterBoolean,
                        QgsProcessingParameterFile,
-                       QgsProcessingParameterFolderDestination,
-                       QgsProcessingParameterNumber)
+                       QgsProcessingParameterFolderDestination)
 from qgis.PyQt.QtCore import QCoreApplication
 
 from ..utils.missao import conecta, colunas_da_tabela, lonlat_de
@@ -50,7 +54,7 @@ RE_PONTO = re.compile(r"^([A-Z]{2})-(HV|Base|BASE)-[0-9]+$")
 TABELA = "ponto_controle_p"
 
 # Colunas que NÃO viajam no manifesto. As de posição saem da geometria, e as de
-# endereço são caminho absoluto na máquina do medidor. O SCA descarta e relata o
+# endereço são caminho absoluto na máquina do medidor. O SAP descarta e relata o
 # que não conhece, mas mandar lixo de propósito é outra coisa.
 FORA_DO_MANIFESTO = {"id", "cod_ponto", "geom", "latitude", "longitude"}
 
@@ -61,8 +65,6 @@ class PrepareToSCA(QgsProcessingAlgorithm):
     FOLDERIN = 'FOLDERIN'
     FOLDEROUT = 'FOLDEROUT'
     MISSAO = 'MISSAO'
-    LOTE = 'LOTE'
-    SUBSTITUIR = 'SUBSTITUIR'
 
     def initAlgorithm(self, config=None):
         self.addParameter(
@@ -80,21 +82,6 @@ class PrepareToSCA(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterNumber(
-                self.LOTE,
-                self.tr('Id do lote no Controle do Acervo'),
-                type=QgsProcessingParameterNumber.Integer,
-                minValue=1
-            )
-        )
-        self.addParameter(
-            QgsProcessingParameterBoolean(
-                self.SUBSTITUIR,
-                self.tr('Substituir ponto que já exista no acervo'),
-                defaultValue=False
-            )
-        )
-        self.addParameter(
             QgsProcessingParameterFolderDestination(
                 self.FOLDEROUT,
                 self.tr('Pasta onde o pacote da missão será gerado')
@@ -104,8 +91,6 @@ class PrepareToSCA(QgsProcessingAlgorithm):
     def processAlgorithm(self, parameters, context, feedback):
         pasta_in = Path(self.parameterAsFile(parameters, self.FOLDERIN, context))
         missao = Path(self.parameterAsFile(parameters, self.MISSAO, context))
-        lote_id = self.parameterAsInt(parameters, self.LOTE, context)
-        substituir = self.parameterAsBoolean(parameters, self.SUBSTITUIR, context)
         pasta_out = Path(self.parameterAsString(parameters, self.FOLDEROUT, context))
         pasta_out.mkdir(parents=True, exist_ok=True)
 
@@ -121,7 +106,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
             if p.is_dir() and RE_PONTO.match(p.name)
         }
 
-        # Recusa o pacote inteiro se algum código não serve ao SCA. Descobrir
+        # Recusa o pacote inteiro se algum código não serve ao SAP. Descobrir
         # isso na geração custa segundos; descobrir na importação custa a
         # transferência inteira.
         recusados = [
@@ -130,7 +115,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
         ]
         if recusados:
             raise QgsProcessingException(
-                'Códigos de ponto que o Controle do Acervo não aceita:\n  '
+                'Códigos de ponto que o SAP não aceita:\n  '
                 + '\n  '.join(recusados)
             )
 
@@ -203,11 +188,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
                 'arquivos': arquivos,
             })
 
-        manifesto = {
-            'lote_id': lote_id,
-            'substituir': substituir,
-            'pontos': pontos,
-        }
+        manifesto = {'pontos': pontos}
         caminho_manifesto = pasta_out / 'manifesto.json'
         caminho_manifesto.write_text(
             json.dumps(manifesto, ensure_ascii=False, indent=2),
@@ -252,6 +233,10 @@ class PrepareToSCA(QgsProcessingAlgorithm):
             f'{total_arquivos} arquivo(s) para o acervo, {total_mb:.1f} MB, '
             f'mais {missao.name} e manifesto.json.'
         )
+        feedback.pushInfo(
+            'Agora, no SAP: Acervo, Ponto de controle, "Importar missão", e '
+            'escolha esta pasta.'
+        )
         return {self.OUTPUT: str(pasta_out)}
 
     @staticmethod
@@ -280,7 +265,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
 
             # O filtro `startswith('endereco_')` saiu em 2026-07-30, junto com as
             # oito colunas que ele descartava. Se elas voltarem, o alarme não é
-            # aqui: o Controle do Acervo compara o manifesto com as COLUNAS VIVAS
+            # aqui: o SAP compara o manifesto com as COLUNAS VIVAS
             # da tabela dele e RELATA o que descartou.
             atributos = {
                 chave: valor
@@ -300,7 +285,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
         return 'prepararsca'
 
     def displayName(self):
-        return self.tr('12 - Preparar a missão para o Controle do Acervo')
+        return self.tr('12 - Preparar a missão para o SAP')
 
     def group(self):
         return self.tr('4. Entregar')
@@ -310,15 +295,16 @@ class PrepareToSCA(QgsProcessingAlgorithm):
 
     def shortHelpString(self):
         return self.tr('''
-            P12. Monta o pacote COMPLETO da missão para importação no Controle do Acervo: o manifesto.json, o GeoPackage da missão e, por ponto, DOIS arquivos: o pacote zipado e a monografia.
+            P12. Monta o pacote COMPLETO da missão para importação no SAP: o manifesto.json, o GeoPackage da missão e, por ponto, DOIS arquivos: o pacote zipado e a monografia.
 
-            Antes: a missão toda validada, e o P03 já rodado. Peça ao Controle do Acervo o id do LOTE, que é como a missão é identificada lá. É um dos dois passos de ENTREGA, e o outro é o P11. Os dois leem a mesma missão pronta, não se falam, e a ordem entre eles é livre.
-            Depois: a importação no Controle do Acervo, em duas fases.
+            Antes: a missão toda validada, e o P03 já rodado. É um dos dois passos de ENTREGA, e o outro é o P11. Os dois leem a mesma missão pronta, não se falam, e a ordem entre eles é livre.
+            Depois: a importação pela tela do SAP.
 
             Como importar, depois de rodar este passo:
-            1. POST /api/ponto_controle/prepare-upload/missao com o conteúdo de manifesto.json. A resposta traz, por arquivo, o caminho de destino.
-            2. Copie a pasta de cada ponto para o volume, nos caminhos que a resposta indicou.
-            3. POST /api/ponto_controle/confirm-upload com o session_uuid. O servidor relê cada arquivo, recalcula o SHA-256 e grava.
+            1. No SAP, em Acervo, abra Ponto de controle e clique em Importar missão. É preciso ser gerente do Acervo.
+            2. Escolha a pasta que este passo gerou e o lote da missão.
+            3. Clique em Conferir, leia o que entra e o que fica de fora, e clique em Importar.
+            Só entra no acervo o ponto APROVADO e com data de rastreio.
 
             Por que dois arquivos por ponto:
             - o acervo oferece exatamente dois downloads, o pacote e a monografia;
@@ -344,7 +330,7 @@ class PrepareToSCA(QgsProcessingAlgorithm):
 
     def shortDescription(self):
         return self.tr(
-            'P12. Monta o pacote COMPLETO da missão para importação no Controle do Acervo: manifesto.json, o GeoPackage e, por ponto, o pacote zipado mais a monografia.'
+            'P12. Monta o pacote COMPLETO da missão para importação no SAP: manifesto.json, o GeoPackage e, por ponto, o pacote zipado mais a monografia.'
         )
 
     def tr(self, string):

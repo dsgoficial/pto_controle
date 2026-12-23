@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Prova que o manifesto do P17 é o que o Controle do Acervo (SCA) espera.
+Prova que o manifesto do P12 é o que o SAP (módulo Acervo) espera.
 
 O manifesto é um CONTRATO entre dois repositórios que não se conhecem: o
 `prepare-upload/missao` do SCA valida por Joi, e o que ele recusa aqui não custa
@@ -20,6 +20,7 @@ de QGIS é o algoritmo em volta dele.
 Rodar:
     pytest ferramentas_pto_controle/pto_controle_cli/tests/test_manifesto_sca.py -v
 """
+import ast
 import hashlib
 import importlib.util
 import re
@@ -86,6 +87,30 @@ def test_codigo_valido_passa(codigo):
 def test_codigo_que_o_sca_recusa_para_aqui(codigo):
     """Recusar na geração custa segundos; recusar na importação custa 300 MB."""
     assert manifesto.cod_ponto_invalido(codigo) is not None
+
+
+# --- O que o passo NÃO pergunta (chefe, 2026-12-23) ---------------------------
+
+def test_o_passo_nao_pede_lote_nem_substituicao():
+    """O lote e a substituição se escolhem na tela do SAP, e não aqui.
+
+    Lido do FONTE, porque o algoritmo importa o QGIS. Se um dos dois voltar como
+    parâmetro, quem roda o passo volta a precisar de um número que só o SAP tem.
+    """
+    fonte = (RAIZ / "ferramentas_pto_controle" / "prepareToSCA" / "prepareToSCA.py")
+    arvore = ast.parse(fonte.read_text(encoding="utf-8"))
+    classe = next(n for n in arvore.body if isinstance(n, ast.ClassDef))
+    constantes = {
+        alvo.id for n in classe.body if isinstance(n, ast.Assign) for alvo in n.targets
+    }
+    assert constantes == {"OUTPUT", "FOLDERIN", "FOLDEROUT", "MISSAO"}
+
+    manifestos = [
+        n.value for n in ast.walk(classe)
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict)
+        and any(getattr(a, "id", None) == "manifesto" for a in n.targets)
+    ]
+    assert [[c.value for c in m.keys] for m in manifestos] == [["pontos"]]
 
 
 # --- O pacote, sobre a amostra -----------------------------------------------
